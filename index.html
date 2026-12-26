@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
-  <title>Neon Orb Hunt 3D | HTML Game Lab</title>
+  <title>Neon Drift GP | HTML Game Lab</title>
   <link rel="stylesheet" href="css/style.css">
   <script type="importmap">
   {
@@ -19,29 +19,46 @@
 
     <header class="hud hud-top">
       <div class="title">
-        <h1>Neon Orb Hunt 3D</h1>
-        <p>WASD / 矢印キーで移動 ・ ドラッグでカメラ回転 ・ 光るオーブを集めよう</p>
+        <h1>Neon Drift GP</h1>
+        <p>WASD / 矢印キー：運転 ・ スペース：ドリフト（離すとブースト）・ R：コース復帰</p>
       </div>
       <div class="stats">
-        <div>スコア <strong id="score">0</strong></div>
-        <div>ベスト <strong id="best">0</strong></div>
-        <div>残り <strong id="time">60</strong>秒</div>
+        <div>LAP <strong id="lap">1/3</strong></div>
+        <div>TIME <strong id="time">0:00.00</strong></div>
+        <div>BEST <strong id="best">--:--.--</strong></div>
       </div>
     </header>
 
+    <canvas id="minimap" width="170" height="170"></canvas>
+
+    <div id="speedo">
+      <div id="speed">0</div>
+      <div class="unit">km/h</div>
+      <div id="boostWrap"><div id="boostBar"></div></div>
+      <div class="boostLabel">BOOST</div>
+    </div>
+
+    <div id="countdown"></div>
+    <div id="toast" aria-live="polite"></div>
+
     <div id="overlay">
       <div class="panel">
-        <h2 id="overlayTitle">Neon Orb Hunt 3D</h2>
+        <h2 id="overlayTitle">Neon Drift GP</h2>
         <p id="overlayText">
-          60秒以内に、光るオーブをできるだけ多く集めてください。<br>
-          赤いブロックにぶつかると3秒失います。連続で集めるとコンボボーナス！
+          ネオンサーキットを3周して、ベストラップを狙え。<br>
+          コーナーでスペースを押してドリフトするとブーストが溜まり、離した瞬間に加速する。
         </p>
-        <button id="startBtn" type="button">スタート</button>
-        <p class="hint">操作：WASD / 矢印キー＝移動、Shift＝ダッシュ、マウスドラッグ＝カメラ回転、スマホはスワイプで移動</p>
+        <button id="startBtn" type="button">レーススタート</button>
+        <p class="hint">W/↑ アクセル ・ S/↓ ブレーキ/バック ・ A・D/←・→ ステアリング ・ スペース ドリフト ・ R 復帰 ・ M 音ON/OFF<br>スマホ：画面左/右タップでステアリング、右下ボタンでアクセル（簡易）</p>
       </div>
     </div>
 
-    <div id="toast" aria-live="polite"></div>
+    <div id="touchControls">
+      <button id="touchLeft" type="button">◀</button>
+      <button id="touchRight" type="button">▶</button>
+      <button id="touchGas" type="button">▲</button>
+      <button id="touchDrift" type="button">DRIFT</button>
+    </div>
   </div>
 
   <script type="module" src="js/main.js"></script>
