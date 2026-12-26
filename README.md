@@ -1,35 +1,37 @@
 # HTML Game Lab
 
 HTML / CSS / JavaScript でブラウザゲームを作るためのリポジトリです。
-ビルド不要で、`index.html` を開くだけで動きます。GitHub Pages でもそのまま公開できます。
 
-## 遊び方（スターター）
+## Neon Orb Hunt 3D
 
-- 矢印キー / WASD：移動
-- スペースキー：スタート・リスタート
-- オレンジの的を集めるとスコアが上がります
+Three.js 製の3Dアリーナゲーム。60秒以内に光るオーブを集めてスコアを競います。
+
+- **公開URL**: https://yoshiaki1973.github.io/html-game-lab/
+- 操作：WASD / 矢印キー＝移動、Shift＝ダッシュ、マウスドラッグ＝カメラ回転、スマホはスワイプで移動
+- 赤いブロックにぶつかると3秒失います。連続でオーブを集めるとコンボボーナス
 
 ## 構成
 
 ```
 .
-├── index.html      # エントリーポイント
+├── index.html      # エントリーポイント（Three.js は CDN から読み込み）
 ├── css/
-│   └── style.css   # スタイル
+│   └── style.css   # HUD・オーバーレイのスタイル
 ├── js/
-│   └── main.js     # ゲームループ（Canvas + requestAnimationFrame）
+│   └── main.js     # ゲーム本体（Three.js / WebGL）
 └── assets/         # 画像・音声など
 ```
 
-## 開発の進め方
+## ローカルで動かす
 
-1. `js/main.js` の `update()` / `draw()` を書き換えてゲームを作る
-2. ローカルで確認する場合は簡易サーバーを使うのがおすすめです
+ES Modules を使うため、簡易サーバー経由で開いてください。
 
-   ```bash
-   python3 -m http.server 8000
-   # http://localhost:8000 を開く
-   ```
+```bash
+python3 -m http.server 8000
+# http://localhost:8000 を開く
+```
 
-3. GitHub Pages で公開する場合は、リポジトリの Settings → Pages で
-   ブランチ `main` / フォルダ `/ (root)` を選択してください。
+## 公開
+
+GitHub Pages（ブランチ `main` / フォルダ `/ (root)`）で公開しています。
+`main` に push すると自動で更新されます。
