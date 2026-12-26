@@ -12,8 +12,11 @@ const toast = $("toast"), damageEl = $("damage"), overlay = $("overlay");
 const overlayTitle = $("overlayTitle"), overlayText = $("overlayText"), startBtn = $("startBtn");
 
 // ---------- Renderer / Scene ----------
-const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
-renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: "high-performance" });
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.18;
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2.5));
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 
@@ -59,7 +62,9 @@ scene.add(new THREE.HemisphereLight(0xbdd2ff, 0x40304a, 1.15));
 const sun = new THREE.DirectionalLight(0xffd9b0, 2.1);
 sun.position.set(-50, 70, -40);
 sun.castShadow = true;
-sun.shadow.mapSize.set(2048, 2048);
+sun.shadow.mapSize.set(4096, 4096);
+sun.shadow.radius = 4;
+sun.shadow.bias = -0.0004;
 sun.shadow.camera.left = -60; sun.shadow.camera.right = 60;
 sun.shadow.camera.top = 60; sun.shadow.camera.bottom = -60;
 scene.add(sun);
@@ -69,18 +74,20 @@ const obstacles = []; // {x,z,r} 衝突用
 {
   // 地面（アスファルト＋グリッド）
   const c = document.createElement("canvas");
-  c.width = c.height = 256;
+  c.width = c.height = 512;
   const g = c.getContext("2d");
-  g.fillStyle = "#2e3242"; g.fillRect(0, 0, 256, 256);
-  for (let i = 0; i < 1800; i++) {
+  g.fillStyle = "#2e3242"; g.fillRect(0, 0, 512, 512);
+  for (let i = 0; i < 7000; i++) {
     g.fillStyle = Math.random() < 0.5 ? "rgba(255,255,255,.05)" : "rgba(0,0,0,.15)";
-    g.fillRect(Math.random() * 256, Math.random() * 256, 2, 2);
+    g.fillRect(Math.random() * 512, Math.random() * 512, 2, 2);
   }
   g.strokeStyle = "rgba(140,170,230,.35)"; g.lineWidth = 3;
-  g.strokeRect(0, 0, 256, 256);
+  g.strokeRect(0, 0, 512, 512);
   const tex = new THREE.CanvasTexture(c);
   tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
-  tex.repeat.set(24, 24);
+  tex.repeat.set(20, 20);
+  tex.anisotropy = renderer.capabilities.getMaxAnisotropy();
+  tex.colorSpace = THREE.SRGBColorSpace;
   const ground = new THREE.Mesh(new THREE.CircleGeometry(ARENA + 26, 56),
     new THREE.MeshStandardMaterial({ map: tex, roughness: 0.95 }));
   ground.rotation.x = -Math.PI / 2;
@@ -102,16 +109,18 @@ const obstacles = []; // {x,z,r} 衝突用
 
   // ビル群（窓明かりテクスチャ）
   const wc = document.createElement("canvas");
-  wc.width = 128; wc.height = 256;
+  wc.width = 256; wc.height = 512;
   const wg = wc.getContext("2d");
-  wg.fillStyle = "#1a2138"; wg.fillRect(0, 0, 128, 256);
-  for (let y = 10; y < 246; y += 18) {
-    for (let x = 10; x < 118; x += 18) {
+  wg.fillStyle = "#1a2138"; wg.fillRect(0, 0, 256, 512);
+  for (let y = 14; y < 496; y += 30) {
+    for (let x = 14; x < 236; x += 30) {
       wg.fillStyle = Math.random() < 0.55 ? "rgba(255,214,140,.95)" : "rgba(90,110,160,.5)";
-      wg.fillRect(x, y, 10, 12);
+      wg.fillRect(x, y, 17, 20);
     }
   }
   const winTex = new THREE.CanvasTexture(wc);
+  winTex.anisotropy = renderer.capabilities.getMaxAnisotropy();
+  winTex.colorSpace = THREE.SRGBColorSpace;
   const buildingMat = new THREE.MeshStandardMaterial({ map: winTex, roughness: 0.85, emissive: 0xffffff, emissiveMap: winTex, emissiveIntensity: 0.35 });
   for (let i = 0; i < 64; i++) {
     const a = (i / 64) * Math.PI * 2 + Math.random() * 0.06;
@@ -135,6 +144,15 @@ const obstacles = []; // {x,z,r} 衝突用
     crate.position.set(x, h / 2, z);
     crate.rotation.y = Math.random() * Math.PI;
     crate.castShadow = crate.receiveShadow = true;
+    const edges = new THREE.LineSegments(
+      new THREE.EdgesGeometry(crate.geometry),
+      new THREE.LineBasicMaterial({ color: 0x10182e, transparent: true, opacity: 0.55 })
+    );
+    crate.add(edges);
+    const lid = new THREE.Mesh(new THREE.BoxGeometry(w * 0.96, 0.14, 2.0),
+      new THREE.MeshStandardMaterial({ color: 0x1a2338, roughness: 0.5, metalness: 0.5 }));
+    lid.position.y = h / 2 + 0.05;
+    crate.add(lid);
     scene.add(crate);
     obstacles.push({ x, z, r: Math.max(w, 2.2) / 2 + 0.4 });
   }
@@ -259,6 +277,13 @@ let gunTip, gunGroup;
   player.add(rim);
 }
 scene.add(player);
+const contactShadow = new THREE.Mesh(
+  new THREE.CircleGeometry(0.95, 28),
+  new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.34, depthWrite: false })
+);
+contactShadow.rotation.x = -Math.PI / 2;
+contactShadow.position.y = 0.03;
+scene.add(contactShadow);
 
 // マズルフラッシュ
 const muzzle = new THREE.PointLight(0xffc266, 0, 14);
@@ -888,6 +913,11 @@ function update(dt) {
     }
     camera.lookAt(player.position.x, 1.7, player.position.z);
   }
+  contactShadow.position.x = player.position.x;
+  contactShadow.position.z = player.position.z;
+  const shadowScale = Math.max(0.45, 1 - player.position.y * 0.16);
+  contactShadow.scale.setScalar(shadowScale);
+  contactShadow.material.opacity = 0.34 * shadowScale;
   sun.position.set(player.position.x - 50, 70, player.position.z - 40);
   sun.target.position.copy(player.position);
 }
