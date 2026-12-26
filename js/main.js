@@ -1,4 +1,4 @@
-import * as THREE from "three";
+import * as THREE from "./vendor/three.module.min.js";
 
 // Neon Strike 3D — 三人称3Dシューティング
 // マウス照準でドローン／ロボットを撃ち、ウェーブを生き延びる。
@@ -812,3 +812,5 @@ function loop() {
   renderer.render(scene, camera);
 }
 loop();
+
+window.__gameStarted = true;
