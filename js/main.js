@@ -130,7 +130,7 @@ for (let i = 0; i < ORB_COUNT; i++) {
 
 const blocks = [];
 const blockGeo = new THREE.BoxGeometry(1.8, 1.8, 1.8);
-const blockMat = new THREE.MeshStandardMaterial({ color: 0xd63a4f, emissive: 0x6e0f1e, emissiveIntensity: 0.9, roughness: 0.45 });
+const blockMat = new THREE.MeshStandardMaterial({ color: 0xd63a4f, emissive: 0x6e0f1e, emissiveIntensity: 1.35, roughness: 0.45 });
 
 for (let i = 0; i < BLOCK_COUNT; i++) {
   const block = new THREE.Mesh(blockGeo, blockMat);
@@ -177,8 +177,8 @@ bestEl.textContent = best;
 const velocity = new THREE.Vector3();
 const keys = new Set();
 let camYaw = 0;          // カメラの向き（ラジアン）
-let camPitch = 0.62;     // 見下ろし角
-const camDist = 17;
+let camPitch = 0.46;     // 見下ろし角
+const camDist = 15;
 
 function showToast(text) {
   toast.textContent = text;
