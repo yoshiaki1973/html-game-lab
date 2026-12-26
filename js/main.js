@@ -142,57 +142,121 @@ const obstacles = []; // {x,z,r} 衝突用
 
 // ---------- Player ----------
 const player = new THREE.Group();
-let gunTip;
+const playerParts = {};
+let gunTip, gunGroup;
 {
-  const suit = new THREE.MeshStandardMaterial({ color: 0x2b7fff, roughness: 0.35, metalness: 0.5 });
-  const dark = new THREE.MeshStandardMaterial({ color: 0x141824, roughness: 0.4, metalness: 0.6 });
-  const glow = new THREE.MeshStandardMaterial({ color: 0x5ff2c8, emissive: 0x159a76, emissiveIntensity: 2 });
+  const armor = new THREE.MeshStandardMaterial({ color: 0x2e4a7a, roughness: 0.32, metalness: 0.65 });
+  const armorDark = new THREE.MeshStandardMaterial({ color: 0x1a2338, roughness: 0.42, metalness: 0.6 });
+  const fabric = new THREE.MeshStandardMaterial({ color: 0x232b3d, roughness: 0.9, metalness: 0.05 });
+  const accent = new THREE.MeshStandardMaterial({ color: 0xff8a3c, roughness: 0.35, metalness: 0.4, emissive: 0x7a3800, emissiveIntensity: 0.7 });
+  const glow = new THREE.MeshStandardMaterial({ color: 0x7df2ff, emissive: 0x18b8d8, emissiveIntensity: 2.6 });
+  const visorMat = new THREE.MeshStandardMaterial({ color: 0x0a1420, roughness: 0.08, metalness: 0.9, emissive: 0xff8a3c, emissiveIntensity: 0.55 });
 
-  const torso = new THREE.Mesh(new THREE.CapsuleGeometry(0.42, 0.55, 6, 14), suit);
-  torso.position.y = 1.25;
-  torso.castShadow = true;
-  player.add(torso);
+  const add = (parent, mesh, x, y, z, rx=0, ry=0, rz=0) => {
+    mesh.position.set(x, y, z);
+    mesh.rotation.set(rx, ry, rz);
+    mesh.castShadow = true;
+    parent.add(mesh);
+    return mesh;
+  };
+  const box = (w,h,d,mat) => new THREE.Mesh(new THREE.BoxGeometry(w,h,d), mat);
+  const capsule = (r,len,mat) => new THREE.Mesh(new THREE.CapsuleGeometry(r,len,6,14), mat);
 
-  const head = new THREE.Mesh(new THREE.SphereGeometry(0.34, 20, 16), dark);
-  head.position.y = 2.05;
-  head.castShadow = true;
-  player.add(head);
-  const visor = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.16, 0.1), glow);
-  visor.position.set(0, 2.08, 0.3);
-  player.add(visor);
-
-  for (const side of [-0.24, 0.24]) {
-    const leg = new THREE.Mesh(new THREE.CapsuleGeometry(0.17, 0.55, 4, 10), dark);
-    leg.position.set(side, 0.5, 0);
-    leg.castShadow = true;
-    player.add(leg);
+  // --- 脚（股関節ピボットで振れる） ---
+  for (const [name, side] of [["legL",-1],["legR",1]]) {
+    const hip = new THREE.Group();
+    hip.position.set(side*0.21, 1.02, 0);
+    player.add(hip);
+    add(hip, capsule(0.19,0.34,fabric), 0,-0.26,0);                    // 太もも
+    add(hip, box(0.34,0.42,0.12,armor), 0,-0.24,0.17, 0.12);           // 太もも装甲
+    add(hip, new THREE.Mesh(new THREE.SphereGeometry(0.17,16,12),armorDark), 0,-0.52,0.05); // 膝
+    add(hip, capsule(0.15,0.32,fabric), 0,-0.76,-0.02);                 // すね
+    add(hip, box(0.3,0.4,0.1,armor), 0,-0.76,0.14, -0.06);             // すね装甲
+    add(hip, box(0.26,0.16,0.46,armorDark), 0,-1.0,0.1);               // ブーツ
+    add(hip, box(0.28,0.07,0.2,accent), 0,-0.94,0.24);                 // ブーツの差し色
+    playerParts[name]=hip;
   }
-  // 左腕
-  const armL = new THREE.Mesh(new THREE.CapsuleGeometry(0.14, 0.5, 4, 10), suit);
-  armL.position.set(-0.58, 1.35, 0.25);
-  armL.rotation.x = -1.1;
-  player.add(armL);
-  // 右腕＋銃
-  const armR = new THREE.Mesh(new THREE.CapsuleGeometry(0.14, 0.5, 4, 10), suit);
-  armR.position.set(0.52, 1.45, 0.3);
-  armR.rotation.x = -1.35;
-  player.add(armR);
 
-  const gun = new THREE.Group();
-  const gunBody = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.22, 1.05), dark);
-  gun.add(gunBody);
-  const barrel = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.55, 10), dark);
-  barrel.rotation.x = Math.PI / 2;
-  barrel.position.set(0, 0.05, 0.75);
-  gun.add(barrel);
-  const gunGlow = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.07, 0.6), glow);
-  gunGlow.position.set(0, -0.02, 0.1);
-  gun.add(gunGlow);
-  gun.position.set(0.45, 1.52, 0.75);
-  player.add(gun);
+  // --- 腰・胴体 ---
+  const torsoG = new THREE.Group();
+  torsoG.position.y = 1.02;
+  player.add(torsoG);
+  playerParts.torso = torsoG;
+  add(torsoG, box(0.58,0.34,0.42,armorDark), 0,0.12,0);                 // 骨盤
+  add(torsoG, box(0.62,0.12,0.46,accent), 0,0.3,0);                     // ベルト
+  for (const side of [-1,1]) add(torsoG, box(0.2,0.26,0.3,armorDark), side*0.38,0.08,0.05); // ポーチ
+  add(torsoG, capsule(0.34,0.34,fabric), 0,0.58,0).scale.set(1.15,1,0.82); // 腹部
+  // 胸部装甲（前後に張り出したプレート）
+  const chest = add(torsoG, box(0.86,0.72,0.56,armor), 0,1.02,0.02);
+  chest.scale.set(1,1,1);
+  add(torsoG, box(0.7,0.5,0.14,armor), 0,1.06,0.34, 0.1);              // 胸プレート
+  add(torsoG, box(0.34,0.2,0.06,glow), 0,1.14,0.43);                   // コアライト
+  add(torsoG, box(0.78,0.16,0.5,armorDark), 0,1.42,0);                 // 鎖骨まわり
+  // バックパック
+  add(torsoG, box(0.66,0.86,0.34,armorDark), 0,1.0,-0.46);
+  add(torsoG, box(0.5,0.2,0.08,glow), 0,1.28,-0.65);
+  add(torsoG, new THREE.Mesh(new THREE.CylinderGeometry(0.03,0.03,0.9,8),armorDark), 0.26,1.85,-0.46); // アンテナ
+  add(torsoG, new THREE.Mesh(new THREE.SphereGeometry(0.06,10,8),accent), 0.26,2.32,-0.46);
+
+  // --- 腕（肩パッド＋構えポーズ） ---
+  for (const [name, side] of [["armL",-1],["armR",1]]) {
+    const shoulder = new THREE.Group();
+    shoulder.position.set(side*0.55, 1.34, 0);
+    torsoG.add(shoulder);
+    const pad = add(shoulder, new THREE.Mesh(new THREE.SphereGeometry(0.3,18,14),armor), side*0.06,0.08,0);
+    pad.scale.set(1.05,0.82,1.05);
+    add(shoulder, box(0.34,0.1,0.4,accent), side*0.08,0.3,0);
+    playerParts[name]=shoulder;
+  }
+  // 右腕：銃を持つ（前に伸ばす）
+  const armR = playerParts.armR;
+  add(armR, capsule(0.15,0.3,fabric), 0.02,-0.18,0.18, -0.9);
+  add(armR, capsule(0.13,0.28,armorDark), -0.04,-0.3,0.52, -1.35);
+  add(armR, new THREE.Mesh(new THREE.SphereGeometry(0.15,14,12),armorDark), -0.06,-0.34,0.78); // 右手
+  // 左腕：銃身を支える
+  const armL = playerParts.armL;
+  add(armL, capsule(0.15,0.3,fabric), -0.02,-0.2,0.2, -1.0, 0, 0.35);
+  add(armL, capsule(0.13,0.42,armorDark), 0.45,-0.36,0.62, -1.3, 0, -0.85);
+  add(armL, new THREE.Mesh(new THREE.SphereGeometry(0.15,14,12),armorDark), 0.86,-0.4,0.95); // 左手
+
+  // --- 銃（アサルトライフル風） ---
+  gunGroup = new THREE.Group();
+  const gunMat = new THREE.MeshStandardMaterial({ color: 0x161c2a, roughness: 0.35, metalness: 0.75 });
+  add(gunGroup, box(0.13,0.24,1.15,gunMat), 0,0,0.25);                 // レシーバー
+  add(gunGroup, box(0.11,0.17,0.55,armorDark), 0,-0.02,0.95);          // ハンドガード
+  const barrel = add(gunGroup, new THREE.Mesh(new THREE.CylinderGeometry(0.045,0.045,0.6,12),gunMat), 0,0.04,1.45, Math.PI/2);
+  add(gunGroup, new THREE.Mesh(new THREE.CylinderGeometry(0.075,0.075,0.22,12),gunMat), 0,0.04,1.78, Math.PI/2); // マズル
+  add(gunGroup, box(0.09,0.3,0.16,gunMat), 0,-0.26,0.28, 0.25);         // マガジン
+  add(gunGroup, box(0.1,0.18,0.34,gunMat), 0,-0.04,-0.48);              // ストック
+  add(gunGroup, box(0.07,0.16,0.3,gunMat), 0,0.2,0.42);                 // スコープ
+  add(gunGroup, new THREE.Mesh(new THREE.CylinderGeometry(0.055,0.055,0.05,12),glow), 0,0.2,0.58, Math.PI/2); // レンズ
+  add(gunGroup, box(0.15,0.06,0.7,glow), 0,0.02,0.72);                  // 発光ライン
+  gunGroup.position.set(0.34, 1.98, 0.62);
+  player.add(gunGroup);
   gunTip = new THREE.Object3D();
-  gunTip.position.set(0, 0.05, 1.1);
-  gun.add(gunTip);
+  gunTip.position.set(0, 0.04, 1.95);
+  gunGroup.add(gunTip);
+
+  // --- 頭・ヘルメット ---
+  const headG = new THREE.Group();
+  headG.position.y = 2.62;
+  player.add(headG);
+  playerParts.head = headG;
+  add(headG, new THREE.Mesh(new THREE.SphereGeometry(0.3,24,18),fabric), 0,0,0).scale.set(0.92,1.05,0.98);
+  const helmet = add(headG, new THREE.Mesh(new THREE.SphereGeometry(0.36,24,18,0,Math.PI*2,0,Math.PI*0.62),armor), 0,0.05,-0.02);
+  helmet.scale.set(0.95,1,1.05);
+  add(headG, box(0.52,0.2,0.3,armor), 0,0.16,0.2, 0.25);                // 前頭プレート
+  const visor = add(headG, box(0.46,0.17,0.14,visorMat), 0,-0.02,0.27, 0.08); // バイザー
+  add(headG, box(0.4,0.05,0.05,glow), 0,-0.02,0.35);                    // バイザーライト
+  add(headG, box(0.44,0.26,0.3,armorDark), 0,-0.3,0.12, 0.15);          // マスク
+  for (const side of [-1,1]) {
+    add(headG, new THREE.Mesh(new THREE.CylinderGeometry(0.13,0.13,0.12,16),armorDark), side*0.32,-0.05,0, 0,0,Math.PI/2); // イヤーカップ
+    add(headG, box(0.06,0.3,0.2,accent), side*0.3,0.28,-0.05, 0,0,side*0.25); // フィン
+  }
+  // リムライト
+  const rim = new THREE.PointLight(0x5fc8ff, 14, 9);
+  rim.position.set(-2.2, 3.2, -2.4);
+  player.add(rim);
 }
 scene.add(player);
 
@@ -394,6 +458,8 @@ const playerVel = new THREE.Vector3();
 let vy = 0, grounded = true;
 let camYaw = Math.PI; // カメラ方位（プレイヤーの後ろ）
 let shake = 0;
+let recoil = 0;
+let walkCycle = 0;
 
 function showBanner(text, ms = 1800) {
   banner.textContent = text;
@@ -491,6 +557,7 @@ function shoot() {
   ammo--;
   fireTimer = 0.115;
   shake = Math.min(shake + 0.12, 0.3);
+  recoil = Math.min(recoil + 0.55, 1);
   noiseBurst(0.09, 0.10, 2600);
   beep(880, 0.06, "sawtooth", 0.025, 240);
 
@@ -677,6 +744,28 @@ function update(dt) {
         startWave(wave + 1);
       }
     }
+  }
+
+
+  // キャラクターアニメーション（歩行・呼吸・反動）
+  {
+    const moveSpeed = Math.hypot(playerVel.x, playerVel.z);
+    walkCycle += dt * (2 + moveSpeed * 1.15);
+    const swing = Math.min(moveSpeed / 9, 1) * 0.75;
+    if (grounded) {
+      playerParts.legL.rotation.x = Math.sin(walkCycle) * swing;
+      playerParts.legR.rotation.x = Math.sin(walkCycle + Math.PI) * swing;
+    } else {
+      playerParts.legL.rotation.x = 0.45;
+      playerParts.legR.rotation.x = -0.3;
+    }
+    recoil = Math.max(0, recoil - dt * 7);
+    const bob = grounded ? Math.abs(Math.sin(walkCycle)) * 0.07 * Math.min(moveSpeed / 9, 1) : 0;
+    playerParts.torso.position.y = 1.02 + bob + Math.sin(elapsed * 2.1) * 0.015;
+    playerParts.torso.rotation.x = 0.1 + Math.min(moveSpeed / 60, 0.14) - recoil * 0.05;
+    playerParts.head.position.y = 2.62 + bob * 0.8;
+    gunGroup.position.z = 0.62 - recoil * 0.13;
+    gunGroup.rotation.x = recoil * 0.09;
   }
 
   // 敵の行動
