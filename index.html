@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>HTML Game Lab</title>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <main class="app">
+    <header>
+      <h1>HTML Game Lab</h1>
+      <p>矢印キー / WASD で移動、スペースでスタート・リスタート</p>
+    </header>
+
+    <section class="hud" aria-label="ゲーム情報">
+      <div>スコア <strong id="score">0</strong></div>
+      <div>ベスト <strong id="best">0</strong></div>
+      <div id="status">スペースキーでスタート</div>
+    </section>
+
+    <canvas id="game" width="640" height="480" aria-label="ゲーム画面"></canvas>
+
+    <div class="controls">
+      <button id="startBtn" type="button">スタート</button>
+    </div>
+  </main>
+
+  <script src="js/main.js"></script>
+</body>
+</html>
