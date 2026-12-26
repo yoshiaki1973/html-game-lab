@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
-  <title>Neon Drift GP | HTML Game Lab</title>
+  <title>Neon Strike 3D | HTML Game Lab</title>
   <link rel="stylesheet" href="css/style.css">
   <script type="importmap">
   {
@@ -19,46 +19,42 @@
 
     <header class="hud hud-top">
       <div class="title">
-        <h1>Neon Drift GP</h1>
-        <p>WASD / 矢印キー：運転 ・ スペース：ドリフト（離すとブースト）・ R：コース復帰</p>
+        <h1>Neon Strike 3D</h1>
+        <p>マウス：照準 ・ クリック長押し：射撃 ・ WASD：移動 ・ Shift：ダッシュ ・ R：リロード</p>
       </div>
       <div class="stats">
-        <div>POS <strong id="pos">6/6</strong></div>
-        <div>LAP <strong id="lap">1/3</strong></div>
-        <div>TIME <strong id="time">0:00.00</strong></div>
-        <div>BEST <strong id="best">--:--.--</strong></div>
+        <div>WAVE <strong id="wave">1</strong></div>
+        <div>SCORE <strong id="score">0</strong></div>
+        <div>ENEMY <strong id="enemies">0</strong></div>
       </div>
     </header>
 
-    <canvas id="minimap" width="170" height="170"></canvas>
+    <div id="crosshair"><span></span></div>
+    <div id="hitmarker">✕</div>
 
-    <div id="speedo">
-      <div id="speed">0</div>
-      <div class="unit">km/h</div>
-      <div id="boostWrap"><div id="boostBar"></div></div>
-      <div class="boostLabel">BOOST</div>
+    <div id="bottomHud">
+      <div id="hpWrap">
+        <div class="label">HP</div>
+        <div id="hpBarOuter"><div id="hpBar"></div></div>
+        <div id="hpText">100</div>
+      </div>
+      <div id="ammo"><span id="ammoNow">30</span><span class="ammoMax"> / 30</span></div>
     </div>
 
-    <div id="countdown"></div>
+    <div id="banner"></div>
     <div id="toast" aria-live="polite"></div>
+    <div id="damage"></div>
 
     <div id="overlay">
       <div class="panel">
-        <h2 id="overlayTitle">Neon Drift GP</h2>
+        <h2 id="overlayTitle">Neon Strike 3D</h2>
         <p id="overlayText">
-          6位スタート。ライバル5台を抜いて、3周でトップを目指せ。<br>
-          コーナーでスペースを押してドリフトするとブーストが溜まり、離した瞬間に加速する。
+          夕暮れの都市にドローンとロボットが襲来する。<br>
+          照準を合わせて撃ち落とし、ウェーブを生き延びろ。HPが0になったら終了。
         </p>
-        <button id="startBtn" type="button">レーススタート</button>
-        <p class="hint">W/↑ アクセル ・ S/↓ ブレーキ/バック ・ A・D/←・→ ステアリング ・ スペース ドリフト ・ R 復帰 ・ M 音ON/OFF<br>スマホ：画面左/右タップでステアリング、右下ボタンでアクセル（簡易）</p>
+        <button id="startBtn" type="button">出撃する</button>
+        <p class="hint">マウス照準 ・ クリック長押し射撃 ・ WASD移動 ・ Shiftダッシュ ・ Spaceジャンプ ・ Rリロード ・ M音ON/OFF<br>緑の回復パックでHP回復。連続撃破でコンボボーナス。</p>
       </div>
-    </div>
-
-    <div id="touchControls">
-      <button id="touchLeft" type="button">◀</button>
-      <button id="touchRight" type="button">▶</button>
-      <button id="touchGas" type="button">▲</button>
-      <button id="touchDrift" type="button">DRIFT</button>
     </div>
   </div>
 
