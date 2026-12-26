@@ -1,4 +1,4 @@
-import * as THREE from "./vendor/three.module.min.js?v=3";
+import * as THREE from "./vendor/three.module.min.js?v=4";
 
 // Neon Strike 3D — 三人称3Dシューティング
 // マウス照準でドローン／ロボットを撃ち、ウェーブを生き延びる。
@@ -556,7 +556,7 @@ startBtn.addEventListener("click", startGame);
 
 // ---------- Input ----------
 const keys = new Set();
-const mouse = { x: innerWidth / 2, y: innerHeight / 2, down: false };
+const mouse = { x: innerWidth / 2, y: innerHeight / 2, down: false, rightDown: false };
 window.addEventListener("keydown", (e) => {
   const k = e.key.toLowerCase();
   if (["arrowup", "arrowdown", "arrowleft", "arrowright", " "].includes(k)) e.preventDefault();
@@ -567,8 +567,16 @@ window.addEventListener("keydown", (e) => {
 });
 window.addEventListener("keyup", (e) => keys.delete(e.key.toLowerCase()));
 window.addEventListener("mousemove", (e) => { mouse.x = e.clientX; mouse.y = e.clientY; });
-window.addEventListener("mousedown", (e) => { if (e.button === 0) mouse.down = true; });
-window.addEventListener("mouseup", (e) => { if (e.button === 0) mouse.down = false; });
+window.addEventListener("mousedown", (e) => {
+  if (e.button === 0) mouse.down = true;
+  if (e.button === 2) mouse.rightDown = true;
+});
+window.addEventListener("mouseup", (e) => {
+  if (e.button === 0) mouse.down = false;
+  if (e.button === 2) mouse.rightDown = false;
+});
+window.addEventListener("contextmenu", (e) => e.preventDefault());
+window.addEventListener("blur", () => { mouse.down = false; mouse.rightDown = false; });
 
 function startReload() {
   if (reloading > 0 || ammo === 30) return;
@@ -701,7 +709,14 @@ function update(dt) {
     if (keys.has("s") || keys.has("arrowdown")) iz -= 1;
     const dash = keys.has("shift") ? 1.55 : 1;
     const move = camRight.multiplyScalar(ix).add(camForward.multiplyScalar(iz));
-    if (move.lengthSq() > 0) move.normalize().multiplyScalar(11.5 * dash);
+    if (move.lengthSq() > 0) {
+      move.normalize().multiplyScalar(11.5 * dash);
+    } else if (mouse.rightDown) {
+      // 右クリック長押し：カーソルの地面位置へ向かって移動
+      const toCursor = new THREE.Vector3(
+        aimPoint.x - player.position.x, 0, aimPoint.z - player.position.z);
+      if (toCursor.length() > 1.4) move.copy(toCursor.normalize().multiplyScalar(11.5 * dash));
+    }
     playerVel.x += (move.x - playerVel.x) * Math.min(1, 12 * dt);
     playerVel.z += (move.z - playerVel.z) * Math.min(1, 12 * dt);
 

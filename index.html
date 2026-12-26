@@ -13,7 +13,7 @@
     <header class="hud hud-top">
       <div class="title">
         <h1>Neon Strike 3D</h1>
-        <p>マウス：照準 ・ クリック長押し：射撃 ・ WASD：移動 ・ Shift：ダッシュ ・ R：リロード</p>
+        <p>マウス：照準 ・ 左クリック長押し：射撃 ・ 右クリック長押し：カーソルへ移動 ・ WASD：移動 ・ Shift：ダッシュ</p>
       </div>
       <div class="stats">
         <div>WAVE <strong id="wave">1</strong></div>
@@ -46,7 +46,7 @@
           照準を合わせて撃ち落とし、ウェーブを生き延びろ。HPが0になったら終了。
         </p>
         <button id="startBtn" type="button">出撃する</button>
-        <p class="hint">マウス照準 ・ クリック長押し射撃 ・ WASD移動 ・ Shiftダッシュ ・ Spaceジャンプ ・ Rリロード ・ M音ON/OFF<br>緑の回復パックでHP回復。連続撃破でコンボボーナス。</p>
+        <p class="hint">マウス照準 ・ 左クリック長押し射撃 ・ 右クリック長押しでカーソルへ移動（WASDでも可）・ Shiftダッシュ ・ Spaceジャンプ ・ Rリロード<br>緑の回復パックでHP回復。連続撃破でコンボボーナス。</p>
       </div>
     </div>
   </div>
@@ -57,6 +57,6 @@
       if (el && !window.__gameStarted) el.innerHTML = "読み込みエラー: " + (e.message || "不明") + "<br>再読み込みしてください。";
     });
   </script>
-  <script type="module" src="js/main.js?v=3"></script>
+  <script type="module" src="js/main.js?v=4"></script>
 </body>
 </html>
