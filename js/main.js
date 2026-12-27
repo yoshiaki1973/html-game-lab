@@ -1,4 +1,4 @@
-import * as THREE from "./vendor/three.module.min.js?v=8";
+import * as THREE from "./vendor/three.module.min.js?v=9";
 
 // Neon Strike 3D — 三人称3Dシューティング
 // マウス照準でドローン／ロボットを撃ち、ウェーブを生き延びる。
@@ -528,7 +528,7 @@ function spawnEnemy(type, wave) {
     ...made, type,
     hp: type === "drone" ? 2 + Math.floor(wave / 3) : 4 + Math.floor(wave / 2),
     maxHp: type === "drone" ? 2 + Math.floor(wave / 3) : 4 + Math.floor(wave / 2),
-    speed: type === "drone" ? 5.2 + wave * 0.35 : 3.1 + wave * 0.22,
+    speed: type === "drone" ? 4.0 + wave * 0.25 : 2.4 + wave * 0.16,
     radius: type === "drone" ? 0.95 : 0.85,
     shootTimer: 3.2 + Math.random() * 3,
     flash: 0,
@@ -678,7 +678,7 @@ function updateHud() {
 
 function startWave(n) {
   wave = n;
-  spawnQueue = 4 + n * 3;
+  spawnQueue = 3 + n * 2;
   spawnTimer = 0.4;
   showBanner(`WAVE ${n}`);
   beep(392, 0.16, "square", 0.05);
@@ -963,7 +963,7 @@ function update(dt) {
     if (spawnQueue > 0) {
       spawnTimer -= dt;
       if (spawnTimer <= 0) {
-        spawnTimer = Math.max(0.45, 1.5 - wave * 0.12);
+        spawnTimer = Math.max(0.8, 2.2 - wave * 0.15);
         spawnQueue--;
         spawnEnemy(Math.random() < 0.62 ? "drone" : "robot", wave);
         updateHud();
@@ -972,8 +972,8 @@ function update(dt) {
       betweenWaves += dt;
       if (betweenWaves > 2.2) {
         betweenWaves = 0;
-        hp = Math.min(100, hp + 18);
-        showToast("HP +18 回復", 1400);
+        hp = Math.min(100, hp + 35);
+        showToast("HP +35 回復", 1400);
         startWave(wave + 1);
       }
     }
@@ -1041,7 +1041,7 @@ function update(dt) {
         e.shootTimer -= dt;
         if (e.shootTimer <= 0) {
           e.shootTimer = 0.85;
-          hurt(9);
+          hurt(4);
           showToast("ロボットの攻撃！", 800);
         }
       }
@@ -1080,7 +1080,7 @@ function update(dt) {
     s.mesh.position.addScaledVector(s.vel, dt);
     const d = s.mesh.position.distanceTo(player.position.clone().add(new THREE.Vector3(0, 1.3, 0)));
     if (state === "playing" && d < 0.95) {
-      hurt(6);
+      hurt(4);
       explode(s.mesh.position, 0xff5f6d, 10, 4);
       scene.remove(s.mesh);
       enemyShots.splice(enemyShots.indexOf(s), 1);
@@ -1095,7 +1095,7 @@ function update(dt) {
     p.rotation.y += dt * 2.2;
     p.position.y = 0.8 + Math.sin(elapsed * 3 + p.position.x) * 0.18;
     if (state === "playing" && p.position.distanceTo(player.position) < 1.7) {
-      hp = Math.min(100, hp + 32);
+      hp = Math.min(100, hp + 45);
       showToast("HP +32", 1100);
       beep(660, 0.12, "sine", 0.06, 990);
       explode(p.position, 0x5ff2c8, 16, 5);
