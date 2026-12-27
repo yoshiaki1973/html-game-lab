@@ -1,4 +1,4 @@
-import * as THREE from "./vendor/three.module.min.js?v=6";
+import * as THREE from "./vendor/three.module.min.js?v=7";
 
 // Neon Strike 3D — 三人称3Dシューティング
 // マウス照準でドローン／ロボットを撃ち、ウェーブを生き延びる。
@@ -779,6 +779,7 @@ function shoot() {
 
   // 最も手前の敵に当たるか
   let bestHit = null, bestDist = 160;
+  let nearHit = null, nearMiss = 2.6, nearDist = 0;
   for (const e of enemies) {
     // ロボットは足元〜頭までの縦長カプセル、ドローンは球で判定
     const heights = e.type === "robot" ? [0.45, 1.1, 1.75, 2.4] : [0];
@@ -794,9 +795,15 @@ function shoot() {
         bestDist = along;
         bestHit = e;
       }
+      if (miss < nearMiss && along < 90) {
+        nearMiss = miss;
+        nearHit = e;
+        nearDist = along;
+      }
     }
   }
 
+  if (!bestHit && nearHit) { bestHit = nearHit; bestDist = nearDist; } // 照準アシスト
   const end = bestHit
     ? ray.ray.origin.clone().addScaledVector(ray.ray.direction, bestDist)
     : ray.ray.origin.clone().addScaledVector(ray.ray.direction, 120);
@@ -1115,15 +1122,22 @@ function update(dt) {
     camera.lookAt(player.position.x, 1.6, player.position.z);
   } else {
     const back = new THREE.Vector3(Math.sin(camYaw), 0, Math.cos(camYaw));
+    // マウスの上下でカメラ角度を変える（上=遠く・高い敵、下=近くの地面）
+    const pitch = 0.5 - mouse.y / innerHeight; // -0.5(下) .. +0.5(上)
+    const camHeight = 5.4 - pitch * 4.6;
     const desired = player.position.clone()
       .addScaledVector(back, 10.5)
-      .add(new THREE.Vector3(0, 5.4, 0));
+      .add(new THREE.Vector3(0, camHeight, 0));
     camera.position.lerp(desired, 1 - Math.exp(-7 * dt));
     if (shake > 0) {
       camera.position.x += (Math.random() - 0.5) * shake * 0.5;
       camera.position.y += (Math.random() - 0.5) * shake * 0.5;
     }
-    camera.lookAt(player.position.x, 1.7, player.position.z);
+    const fwd = back.clone().multiplyScalar(-1);
+    camera.lookAt(
+      player.position.x + fwd.x * 5,
+      1.7 + pitch * 4.2,
+      player.position.z + fwd.z * 5);
   }
   contactShadow.position.x = player.position.x;
   contactShadow.position.z = player.position.z;
