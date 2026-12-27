@@ -1,4 +1,4 @@
-import * as THREE from "./vendor/three.module.min.js?v=5";
+import * as THREE from "./vendor/three.module.min.js?v=6";
 
 // Neon Strike 3D — 三人称3Dシューティング
 // マウス照準でドローン／ロボットを撃ち、ウェーブを生き延びる。
@@ -510,16 +510,26 @@ function makeRobot() {
 
 function spawnEnemy(type, wave) {
   const made = type === "drone" ? makeDrone() : makeRobot();
+  if (type === "robot") made.group.scale.setScalar(0.7); // 主役と同程度の大きさ
   const a = Math.random() * Math.PI * 2;
   const r = ARENA - 4 - Math.random() * 6;
   made.group.position.set(Math.cos(a) * r, type === "drone" ? 3.2 + Math.random() * 2.4 : 0, Math.sin(a) * r);
+  const hpBg = new THREE.Mesh(new THREE.PlaneGeometry(1.7, 0.2),
+    new THREE.MeshBasicMaterial({ color: 0x141a28, transparent: true, opacity: 0.75, side: THREE.DoubleSide }));
+  const hpFg = new THREE.Mesh(new THREE.PlaneGeometry(1.62, 0.13),
+    new THREE.MeshBasicMaterial({ color: 0xff5f6d, side: THREE.DoubleSide }));
+  hpFg.position.z = 0.01;
+  const hpBar = new THREE.Group();
+  hpBar.add(hpBg, hpFg);
+  hpBar.position.y = type === "drone" ? 1.35 : 4.35;
+  made.group.add(hpBar);
   scene.add(made.group);
-  enemies.push({
+  enemies.push({ hpBar, hpFg,
     ...made, type,
-    hp: type === "drone" ? 2 + Math.floor(wave / 3) : 6 + wave,
-    maxHp: type === "drone" ? 2 + Math.floor(wave / 3) : 6 + wave,
+    hp: type === "drone" ? 2 + Math.floor(wave / 3) : 4 + Math.floor(wave / 2),
+    maxHp: type === "drone" ? 2 + Math.floor(wave / 3) : 4 + Math.floor(wave / 2),
     speed: type === "drone" ? 5.2 + wave * 0.35 : 3.1 + wave * 0.22,
-    radius: type === "drone" ? 0.85 : 1.05,
+    radius: type === "drone" ? 0.95 : 0.85,
     shootTimer: 3.2 + Math.random() * 3,
     flash: 0,
     phase: Math.random() * Math.PI * 2,
@@ -770,16 +780,20 @@ function shoot() {
   // 最も手前の敵に当たるか
   let bestHit = null, bestDist = 160;
   for (const e of enemies) {
-    const center = e.group.position.clone();
-    if (e.type === "robot") center.y += 1.5;
-    const toCenter = center.clone().sub(ray.ray.origin);
-    const along = toCenter.dot(ray.ray.direction);
-    if (along < 0) continue;
-    const closest = ray.ray.origin.clone().addScaledVector(ray.ray.direction, along);
-    const miss = closest.distanceTo(center);
-    if (miss < e.radius && along < bestDist) {
-      bestDist = along;
-      bestHit = e;
+    // ロボットは足元〜頭までの縦長カプセル、ドローンは球で判定
+    const heights = e.type === "robot" ? [0.45, 1.1, 1.75, 2.4] : [0];
+    for (const h of heights) {
+      const center = e.group.position.clone();
+      center.y += h;
+      const toCenter = center.clone().sub(ray.ray.origin);
+      const along = toCenter.dot(ray.ray.direction);
+      if (along < 0) continue;
+      const closest = ray.ray.origin.clone().addScaledVector(ray.ray.direction, along);
+      const miss = closest.distanceTo(center);
+      if (miss < e.radius && along < bestDist) {
+        bestDist = along;
+        bestHit = e;
+      }
     }
   }
 
@@ -791,6 +805,15 @@ function shoot() {
   if (bestHit) {
     bestHit.hp -= 1;
     bestHit.flash = 0.12;
+    if (bestHit.type === "robot") {
+      const kb = ray.ray.direction.clone(); kb.y = 0; kb.normalize();
+      bestHit.group.position.addScaledVector(kb, 0.35);
+    }
+    if (bestHit.hpFg) {
+      const ratio = Math.max(bestHit.hp, 0) / bestHit.maxHp;
+      bestHit.hpFg.scale.x = ratio;
+      bestHit.hpFg.position.x = -0.81 * (1 - ratio);
+    }
     explode(end, 0xffd166, 7, 4);
     hitmarker.style.left = `${mouse.x}px`;
     hitmarker.style.top = `${mouse.y}px`;
@@ -972,6 +995,7 @@ function update(dt) {
     const dist = toPlayer.length();
     const dir = toPlayer.normalize();
     e.group.rotation.y = Math.atan2(dir.x, dir.z);
+    if (e.hpBar) e.hpBar.rotation.y = camYaw + Math.PI - e.group.rotation.y;
 
     if (e.type === "drone") {
       const hoverY = 3.4 + Math.sin(elapsed * 2.4 + e.phase) * 0.55;
@@ -984,6 +1008,14 @@ function update(dt) {
       e.group.position.addScaledVector(approach.add(strafe), dt);
     } else {
       if (dist > 2.1) e.group.position.addScaledVector(dir, e.speed * dt);
+      for (const o of obstacles) {
+        const dx = e.group.position.x - o.x, dz = e.group.position.z - o.z;
+        const d = Math.hypot(dx, dz), min = o.r + 0.7;
+        if (d < min && d > 0.001) {
+          e.group.position.x = o.x + (dx / d) * min;
+          e.group.position.z = o.z + (dz / d) * min;
+        }
+      }
       e.group.position.y = Math.abs(Math.sin(elapsed * 7 + e.phase)) * 0.1;
       if (e.parts) {
         const swing = Math.sin(elapsed * 7 + e.phase) * 0.55;
