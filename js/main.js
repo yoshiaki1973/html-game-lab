@@ -1,4 +1,4 @@
-import * as THREE from "./vendor/three.module.min.js?v=7";
+import * as THREE from "./vendor/three.module.min.js?v=8";
 
 // Neon Strike 3D — 三人称3Dシューティング
 // マウス照準でドローン／ロボットを撃ち、ウェーブを生き延びる。
@@ -932,14 +932,20 @@ function update(dt) {
       }
     }
 
+    // キーボード旋回（Q/E・左右矢印）
+    const turnLeft = keys.has("q") || keys.has("arrowleft");
+    const turnRight = keys.has("e") || keys.has("arrowright");
+    if (turnLeft) camYaw += 2.3 * dt;
+    if (turnRight) camYaw -= 2.3 * dt;
+
     // プレイヤーは照準方向を向く
     const aimYaw = Math.atan2(aimPoint.x - player.position.x, aimPoint.z - player.position.z);
     let diff = aimYaw - player.rotation.y;
     while (diff > Math.PI) diff -= Math.PI * 2;
     while (diff < -Math.PI) diff += Math.PI * 2;
     player.rotation.y += diff * Math.min(1, 18 * dt);
-    // カメラはゆっくり照準方向へ回る
-    camYaw += diff * Math.min(1, 1.6 * dt);
+    // カメラはゆっくり照準方向へ回る（旋回キー使用中は止める）
+    if (!turnLeft && !turnRight) camYaw += diff * Math.min(1, 1.6 * dt);
 
     // 射撃・リロード
     fireTimer -= dt;
