@@ -1,4 +1,4 @@
-import * as THREE from "./vendor/three.module.min.js?v=4";
+import * as THREE from "./vendor/three.module.min.js?v=5";
 
 // Neon Strike 3D — 三人称3Dシューティング
 // マウス照準でドローン／ロボットを撃ち、ウェーブを生き延びる。
@@ -132,30 +132,121 @@ const obstacles = []; // {x,z,r} 衝突用
     scene.add(b);
   }
 
-  // 遮蔽物コンテナ
-  const crateColors = [0x2b7fff, 0xff8a3c, 0x22c58a, 0x8a5cff];
-  for (let i = 0; i < 16; i++) {
+  // 遮蔽物：コンテナ／コンクリートバリア／ドラム缶
+  const containerTex = (base) => {
+    const cc = document.createElement("canvas");
+    cc.width = 512; cc.height = 256;
+    const cg = cc.getContext("2d");
+    cg.fillStyle = base; cg.fillRect(0, 0, 512, 256);
+    for (let x = 0; x < 512; x += 32) {
+      cg.fillStyle = "rgba(0,0,0,.28)"; cg.fillRect(x, 0, 7, 256);
+      cg.fillStyle = "rgba(255,255,255,.14)"; cg.fillRect(x + 9, 0, 5, 256);
+    }
+    cg.fillStyle = "rgba(0,0,0,.35)";
+    cg.fillRect(0, 0, 512, 16); cg.fillRect(0, 240, 512, 16);
+    for (let i = 0; i < 500; i++) {
+      cg.fillStyle = Math.random() < 0.5 ? "rgba(0,0,0,.12)" : "rgba(255,255,255,.06)";
+      cg.fillRect(Math.random() * 512, Math.random() * 256, 3, 3);
+    }
+    cg.fillStyle = "rgba(255,255,255,.85)";
+    cg.font = "bold 44px sans-serif";
+    cg.fillText("NEON FREIGHT", 36, 72);
+    cg.font = "bold 28px sans-serif";
+    cg.fillText("MAX 30480 KG", 36, 216);
+    const t = new THREE.CanvasTexture(cc);
+    t.colorSpace = THREE.SRGBColorSpace;
+    t.anisotropy = renderer.capabilities.getMaxAnisotropy();
+    return t;
+  };
+  const hazardTex = (() => {
+    const cc = document.createElement("canvas");
+    cc.width = cc.height = 128;
+    const cg = cc.getContext("2d");
+    cg.fillStyle = "#e8b400"; cg.fillRect(0, 0, 128, 128);
+    cg.fillStyle = "#181c26";
+    for (let i = -128; i < 256; i += 44) {
+      cg.beginPath();
+      cg.moveTo(i, 128); cg.lineTo(i + 22, 128); cg.lineTo(i + 128 + 22, 0); cg.lineTo(i + 128, 0);
+      cg.closePath(); cg.fill();
+    }
+    const t = new THREE.CanvasTexture(cc);
+    t.wrapS = t.wrapT = THREE.RepeatWrapping;
+    t.colorSpace = THREE.SRGBColorSpace;
+    return t;
+  })();
+  const concreteMat = new THREE.MeshStandardMaterial({ color: 0x9aa2b2, roughness: 0.95 });
+  const darkMetal = new THREE.MeshStandardMaterial({ color: 0x232b3d, roughness: 0.45, metalness: 0.65 });
+  const containerColors = ["#2456a8", "#c25a1e", "#1e7a5a", "#6a3fae", "#a82c3c"];
+
+  for (let i = 0; i < 17; i++) {
     const a = Math.random() * Math.PI * 2;
-    const r = 12 + Math.random() * (ARENA - 18);
+    const r = 13 + Math.random() * (ARENA - 20);
     const x = Math.cos(a) * r, z = Math.sin(a) * r;
-    const w = 3.2 + Math.random() * 2.4, h = 1.6 + Math.random() * 1.8;
-    const crate = new THREE.Mesh(new THREE.BoxGeometry(w, h, 2.2),
-      new THREE.MeshStandardMaterial({ color: crateColors[i % 4], roughness: 0.6, metalness: 0.3 }));
-    crate.position.set(x, h / 2, z);
-    crate.rotation.y = Math.random() * Math.PI;
-    crate.castShadow = crate.receiveShadow = true;
-    const edges = new THREE.LineSegments(
-      new THREE.EdgesGeometry(crate.geometry),
-      new THREE.LineBasicMaterial({ color: 0x10182e, transparent: true, opacity: 0.55 })
-    );
-    crate.add(edges);
-    const lid = new THREE.Mesh(new THREE.BoxGeometry(w * 0.96, 0.14, 2.0),
-      new THREE.MeshStandardMaterial({ color: 0x1a2338, roughness: 0.5, metalness: 0.5 }));
-    lid.position.y = h / 2 + 0.05;
-    crate.add(lid);
-    scene.add(crate);
-    obstacles.push({ x, z, r: Math.max(w, 2.2) / 2 + 0.4 });
+    const kind = i % 3;
+    const grp = new THREE.Group();
+    grp.position.set(x, 0, z);
+    grp.rotation.y = Math.random() * Math.PI;
+    let radius;
+    if (kind === 0) {
+      // 輸送コンテナ
+      const w = 6.2, h = 2.7, d = 2.5;
+      const mat = new THREE.MeshStandardMaterial({ map: containerTex(containerColors[i % 5]), roughness: 0.55, metalness: 0.35 });
+      const body = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
+      body.position.y = h / 2;
+      body.castShadow = body.receiveShadow = true;
+      grp.add(body);
+      const frame = new THREE.LineSegments(new THREE.EdgesGeometry(body.geometry),
+        new THREE.LineBasicMaterial({ color: 0x0d1220, transparent: true, opacity: 0.6 }));
+      body.add(frame);
+      for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
+        const post = new THREE.Mesh(new THREE.BoxGeometry(0.22, h, 0.22), darkMetal);
+        post.position.set(sx * (w / 2 - 0.1), h / 2, sz * (d / 2 - 0.1));
+        post.castShadow = true;
+        grp.add(post);
+      }
+      radius = 3.4;
+    } else if (kind === 1) {
+      // コンクリートバリア（ハザードストライプ付き）
+      const base = new THREE.Mesh(new THREE.BoxGeometry(4.6, 0.55, 1.15), concreteMat);
+      base.position.y = 0.28;
+      const mid = new THREE.Mesh(new THREE.BoxGeometry(4.6, 0.85, 0.72), concreteMat);
+      mid.position.y = 0.98;
+      const top = new THREE.Mesh(new THREE.BoxGeometry(4.6, 0.5, 0.42), concreteMat);
+      top.position.y = 1.65;
+      const stripe = new THREE.Mesh(new THREE.BoxGeometry(4.62, 0.42, 0.74),
+        new THREE.MeshStandardMaterial({ map: hazardTex, roughness: 0.7 }));
+      stripe.position.y = 0.98;
+      for (const m of [base, mid, top, stripe]) { m.castShadow = m.receiveShadow = true; grp.add(m); }
+      radius = 2.5;
+    } else {
+      // ドラム缶クラスター
+      const barrelColors = [0xc23b2e, 0x2456a8, 0x2e8a5a, 0xd88a1e];
+      const positions = [[0, 0], [1.15, 0.35], [0.55, 1.05], [-0.75, 0.8]];
+      positions.forEach(([bx, bz], j) => {
+        const barrel = new THREE.Group();
+        const mat = new THREE.MeshStandardMaterial({ color: barrelColors[(i + j) % 4], roughness: 0.42, metalness: 0.55 });
+        const body = new THREE.Mesh(new THREE.CylinderGeometry(0.52, 0.52, 1.45, 22), mat);
+        body.position.y = 0.73;
+        body.castShadow = body.receiveShadow = true;
+        barrel.add(body);
+        for (const ry of [0.32, 0.73, 1.14]) {
+          const rib = new THREE.Mesh(new THREE.TorusGeometry(0.53, 0.035, 8, 28), darkMetal);
+          rib.rotation.x = Math.PI / 2;
+          rib.position.y = ry;
+          barrel.add(rib);
+        }
+        const lidTop = new THREE.Mesh(new THREE.CylinderGeometry(0.46, 0.46, 0.07, 22), darkMetal);
+        lidTop.position.y = 1.49;
+        barrel.add(lidTop);
+        barrel.position.set(bx, 0, bz);
+        grp.add(barrel);
+      });
+      radius = 1.7;
+    }
+    scene.add(grp);
+    obstacles.push({ x, z, r: radius });
   }
+
 }
 
 // ---------- Player ----------
@@ -291,64 +382,130 @@ scene.add(muzzle);
 
 // ---------- Enemies ----------
 const enemies = [];
+
 function makeDrone() {
   const g = new THREE.Group();
-  const body = new THREE.Mesh(new THREE.SphereGeometry(0.62, 20, 16),
-    new THREE.MeshStandardMaterial({ color: 0xd63a4f, roughness: 0.3, metalness: 0.55, emissive: 0x5a0d16, emissiveIntensity: 0.8 }));
-  body.scale.y = 0.72;
-  body.castShadow = true;
-  g.add(body);
-  const eye = new THREE.Mesh(new THREE.SphereGeometry(0.22, 14, 12),
-    new THREE.MeshStandardMaterial({ color: 0xffd166, emissive: 0xff9a00, emissiveIntensity: 3 }));
-  eye.position.set(0, 0.02, 0.52);
-  g.add(eye);
-  const rotorMat = new THREE.MeshStandardMaterial({ color: 0x222838, roughness: 0.5 });
-  const rotors = [];
-  for (const [x, z] of [[-0.85, -0.55], [0.85, -0.55], [-0.85, 0.55], [0.85, 0.55]]) {
-    const arm = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.08, 0.12), rotorMat);
-    arm.position.set(x * 0.62, 0.28, z * 0.72);
-    arm.rotation.y = Math.atan2(x, z) + Math.PI / 2;
-    g.add(arm);
-    const rotor = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.42, 0.04, 18),
-      new THREE.MeshBasicMaterial({ color: 0xaFC4e8, transparent: true, opacity: 0.45 }));
-    rotor.position.set(x, 0.36, z);
-    g.add(rotor);
-    rotors.push(rotor);
+  const shell = new THREE.MeshStandardMaterial({ color: 0x8f1f30, roughness: 0.28, metalness: 0.65 });
+  const dark = new THREE.MeshStandardMaterial({ color: 0x161b28, roughness: 0.4, metalness: 0.7 });
+  const accent = new THREE.MeshStandardMaterial({ color: 0xff5f6d, emissive: 0xa11725, emissiveIntensity: 1.4, roughness: 0.35 });
+  const add = (mesh,x,y,z,rx=0,ry=0,rz=0)=>{mesh.position.set(x,y,z);mesh.rotation.set(rx,ry,rz);mesh.castShadow=true;g.add(mesh);return mesh;};
+  const box=(w,h,d,m)=>new THREE.Mesh(new THREE.BoxGeometry(w,h,d),m);
+
+  // 流線型ボディ
+  const body = add(new THREE.Mesh(new THREE.SphereGeometry(0.68,28,20),shell),0,0,0);
+  body.scale.set(1.05,0.62,1.35);
+  add(box(0.9,0.22,1.15,dark),0,0.34,-0.08);                       // 上部ユニット
+  add(box(0.5,0.1,0.7,accent),0,0.48,-0.08);                       // 発光ストリップ
+  add(box(0.72,0.3,0.5,dark),0,-0.34,0.28);                        // 下部センサー筐体
+  // カメラジンバル＋赤いレンズ
+  add(new THREE.Mesh(new THREE.SphereGeometry(0.3,20,16),dark),0,-0.18,0.78);
+  const eye = add(new THREE.Mesh(new THREE.SphereGeometry(0.17,18,14),
+    new THREE.MeshStandardMaterial({color:0xff2233,emissive:0xff0018,emissiveIntensity:3.4,roughness:0.1,metalness:0.4})),0,-0.18,1.02);
+  add(new THREE.Mesh(new THREE.TorusGeometry(0.21,0.045,10,24),dark),0,-0.18,1.0);
+  // 機銃ポッド
+  for (const side of [-1,1]) {
+    add(box(0.2,0.26,0.85,dark),side*0.62,-0.28,0.35);
+    add(new THREE.Mesh(new THREE.CylinderGeometry(0.05,0.05,0.55,10),dark),side*0.62,-0.24,0.95,Math.PI/2);
+    add(box(0.22,0.08,0.4,accent),side*0.62,-0.12,0.3);
   }
-  return { group: g, rotors, eye };
+  // アーム＋ローターガード
+  const rotors=[];
+  for (const [x,z] of [[-1.05,-0.72],[1.05,-0.72],[-1.05,0.72],[1.05,0.72]]) {
+    const arm=add(box(0.95,0.1,0.16,dark),x*0.62,0.22,z*0.72);
+    arm.rotation.y=Math.atan2(x,z)+Math.PI/2;
+    add(new THREE.Mesh(new THREE.CylinderGeometry(0.16,0.2,0.24,14),dark),x,0.3,z);
+    const guard=add(new THREE.Mesh(new THREE.TorusGeometry(0.52,0.045,10,36),shell),x,0.42,z,Math.PI/2);
+    const rotor=add(new THREE.Mesh(new THREE.CylinderGeometry(0.48,0.48,0.03,24),
+      new THREE.MeshBasicMaterial({color:0xc4d4f2,transparent:true,opacity:0.4})),x,0.44,z);
+    // ブレード
+    for (let i=0;i<3;i++) {
+      const blade=add(box(0.92,0.02,0.11,dark),x,0.45,z);
+      blade.rotation.y=i*Math.PI/3;
+      rotors.push(blade);
+    }
+    rotors.push(rotor);
+    // 脚
+    add(new THREE.Mesh(new THREE.CylinderGeometry(0.045,0.045,0.65,8),dark),x*0.55,-0.62,z*0.6,0,0,x>0?-0.35:0.35);
+  }
+  // アンテナ＋警告灯
+  add(new THREE.Mesh(new THREE.CylinderGeometry(0.025,0.025,0.7,8),dark),0.3,0.85,-0.55,0.25);
+  const beacon=add(new THREE.Mesh(new THREE.SphereGeometry(0.09,12,10),
+    new THREE.MeshStandardMaterial({color:0xffb020,emissive:0xff8a00,emissiveIntensity:3})),0.3,1.22,-0.64);
+  return { group:g, rotors, eye, beacon };
 }
+
 function makeRobot() {
   const g = new THREE.Group();
-  const armor = new THREE.MeshStandardMaterial({ color: 0x8a4fff, roughness: 0.35, metalness: 0.6, emissive: 0x2c0f5e, emissiveIntensity: 0.8 });
-  const dark = new THREE.MeshStandardMaterial({ color: 0x181c2a, roughness: 0.45, metalness: 0.6 });
-  const torso = new THREE.Mesh(new THREE.BoxGeometry(1.05, 1.15, 0.7), armor);
-  torso.position.y = 1.45;
-  torso.castShadow = true;
-  g.add(torso);
-  const head = new THREE.Mesh(new THREE.BoxGeometry(0.58, 0.5, 0.55), dark);
-  head.position.y = 2.35;
-  head.castShadow = true;
-  g.add(head);
-  const eye = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.1, 0.06),
-    new THREE.MeshStandardMaterial({ color: 0xff3b57, emissive: 0xd8001c, emissiveIntensity: 3 }));
-  eye.position.set(0, 2.4, 0.3);
-  g.add(eye);
-  for (const side of [-0.72, 0.72]) {
-    const arm = new THREE.Mesh(new THREE.CapsuleGeometry(0.2, 0.8, 4, 10), armor);
-    arm.position.set(side, 1.45, 0.15);
-    arm.rotation.x = -0.5;
-    arm.castShadow = true;
-    g.add(arm);
-    const leg = new THREE.Mesh(new THREE.CapsuleGeometry(0.24, 0.7, 4, 10), dark);
-    leg.position.set(side * 0.45, 0.55, 0);
-    leg.castShadow = true;
-    g.add(leg);
+  const armor = new THREE.MeshStandardMaterial({ color: 0x5a3fae, roughness: 0.3, metalness: 0.68 });
+  const armorDark = new THREE.MeshStandardMaterial({ color: 0x1c2133, roughness: 0.42, metalness: 0.65 });
+  const joint = new THREE.MeshStandardMaterial({ color: 0x11151f, roughness: 0.55, metalness: 0.6 });
+  const accent = new THREE.MeshStandardMaterial({ color: 0xff5f6d, emissive: 0xa11725, emissiveIntensity: 1.5, roughness: 0.35 });
+  const add=(parent,mesh,x,y,z,rx=0,ry=0,rz=0)=>{mesh.position.set(x,y,z);mesh.rotation.set(rx,ry,rz);mesh.castShadow=true;parent.add(mesh);return mesh;};
+  const box=(w,h,d,m)=>new THREE.Mesh(new THREE.BoxGeometry(w,h,d),m);
+  const capsule=(r,len,m)=>new THREE.Mesh(new THREE.CapsuleGeometry(r,len,6,14),m);
+  const parts={};
+
+  // 脚（歩行アニメ用ピボット）
+  for (const [name,side] of [["legL",-1],["legR",1]]) {
+    const hip=new THREE.Group(); hip.position.set(side*0.34,1.28,0); g.add(hip);
+    add(hip,capsule(0.27,0.4,joint),0,-0.32,0);
+    add(hip,box(0.48,0.62,0.18,armor),0,-0.3,0.24,0.1);
+    add(hip,new THREE.Mesh(new THREE.SphereGeometry(0.24,16,12),armorDark),0,-0.68,0.06);
+    add(hip,capsule(0.21,0.38,joint),0,-0.95,-0.03);
+    add(hip,box(0.42,0.55,0.14,armor),0,-0.95,0.2,-0.05);
+    add(hip,box(0.4,0.2,0.72,armorDark),0,-1.24,0.14);
+    add(hip,box(0.42,0.09,0.3,accent),0,-1.16,0.36);
+    parts[name]=hip;
   }
-  const core = new THREE.Mesh(new THREE.SphereGeometry(0.24, 14, 12),
-    new THREE.MeshStandardMaterial({ color: 0xffd166, emissive: 0xff9a00, emissiveIntensity: 2.6 }));
-  core.position.set(0, 1.55, 0.4);
-  g.add(core);
-  return { group: g, rotors: [], eye };
+  // 腰・胴体
+  const torso=new THREE.Group(); torso.position.y=1.28; g.add(torso); parts.torso=torso;
+  add(torso,box(0.92,0.42,0.62,armorDark),0,0.14,0);
+  add(torso,box(0.98,0.14,0.66,accent),0,0.38,0);
+  add(torso,capsule(0.46,0.4,joint),0,0.72,0).scale.set(1.2,1,0.85);
+  add(torso,box(1.3,0.95,0.8,armor),0,1.32,0.02);
+  add(torso,box(1.05,0.68,0.18,armor),0,1.38,0.48,0.1);
+  add(torso,box(0.55,0.16,0.08,accent),0,1.62,0.58);
+  const core=add(torso,new THREE.Mesh(new THREE.SphereGeometry(0.27,20,16),
+    new THREE.MeshStandardMaterial({color:0xffd166,emissive:0xff9a00,emissiveIntensity:3,roughness:0.15})),0,1.22,0.55);
+  add(torso,new THREE.Mesh(new THREE.TorusGeometry(0.34,0.06,10,28),armorDark),0,1.22,0.55);
+  // 背部ユニット＋排気
+  add(torso,box(0.95,1.05,0.42,armorDark),0,1.3,-0.62);
+  for (const side of [-1,1]) {
+    add(torso,new THREE.Mesh(new THREE.CylinderGeometry(0.14,0.18,0.55,14),joint),side*0.3,1.95,-0.62,0.35);
+    add(torso,box(0.12,0.5,0.08,accent),side*0.52,1.35,-0.85);
+  }
+  // 腕：右は銃、左はシールド
+  for (const [name,side] of [["armL",-1],["armR",1]]) {
+    const sh=new THREE.Group(); sh.position.set(side*0.82,1.72,0); torso.add(sh);
+    const pad=add(sh,new THREE.Mesh(new THREE.SphereGeometry(0.44,20,16),armor),side*0.1,0.12,0);
+    pad.scale.set(1.05,0.85,1.05);
+    add(sh,box(0.5,0.14,0.55,accent),side*0.12,0.48,0);
+    parts[name]=sh;
+  }
+  const armR=parts.armR;
+  add(armR,capsule(0.22,0.42,joint),0.04,-0.3,0.25,-0.85);
+  add(armR,capsule(0.19,0.4,armorDark),-0.02,-0.48,0.68,-1.35);
+  add(armR,box(0.2,0.32,1.25,joint),-0.02,-0.52,1.05);              // 銃
+  add(armR,new THREE.Mesh(new THREE.CylinderGeometry(0.07,0.07,0.6,12),joint),-0.02,-0.44,1.9,Math.PI/2);
+  add(armR,box(0.22,0.09,0.7,accent),-0.02,-0.4,1.0);
+  const armL=parts.armL;
+  add(armL,capsule(0.22,0.42,joint),-0.04,-0.32,0.2,-0.7,0,0.25);
+  add(armL,capsule(0.19,0.4,armorDark),0.05,-0.55,0.5,-1.1,0,-0.2);
+  const shield=add(armL,box(0.95,1.35,0.12,armor),-0.15,-0.62,0.78,0.08,0.22);
+  add(armL,box(0.7,0.14,0.06,accent),-0.15,-0.25,0.86,0.08,0.22);
+  add(armL,box(0.14,0.9,0.06,accent),-0.15,-0.72,0.86,0.08,0.22);
+  // 頭
+  const head=new THREE.Group(); head.position.y=2.28; torso.add(head); parts.head=head;
+  add(head,box(0.66,0.58,0.66,armorDark),0,0,0);
+  add(head,box(0.72,0.24,0.7,armor),0,0.34,-0.02);
+  const eye=add(head,box(0.52,0.13,0.08,
+    new THREE.MeshStandardMaterial({color:0xff2233,emissive:0xff0018,emissiveIntensity:3.4})),0,0.05,0.36);
+  add(head,box(0.5,0.3,0.24,joint),0,-0.34,0.18,0.15);
+  for (const side of [-1,1]) {
+    add(head,new THREE.Mesh(new THREE.CylinderGeometry(0.16,0.16,0.14,16),joint),side*0.4,0,0,0,0,Math.PI/2);
+    add(head,box(0.08,0.5,0.3,accent),side*0.36,0.5,-0.1,0,0,side*0.3);
+  }
+  return { group:g, rotors:[], eye, parts, core };
 }
 
 function spawnEnemy(type, wave) {
@@ -363,7 +520,7 @@ function spawnEnemy(type, wave) {
     maxHp: type === "drone" ? 2 + Math.floor(wave / 3) : 6 + wave,
     speed: type === "drone" ? 5.2 + wave * 0.35 : 3.1 + wave * 0.22,
     radius: type === "drone" ? 0.85 : 1.05,
-    shootTimer: 1.6 + Math.random() * 2,
+    shootTimer: 3.2 + Math.random() * 3,
     flash: 0,
     phase: Math.random() * Math.PI * 2,
   });
@@ -820,33 +977,41 @@ function update(dt) {
       const hoverY = 3.4 + Math.sin(elapsed * 2.4 + e.phase) * 0.55;
       e.group.position.y += (hoverY - e.group.position.y) * Math.min(1, 3 * dt);
       for (const r of e.rotors) r.rotation.y += dt * 42;
+      if (e.beacon) e.beacon.material.emissiveIntensity = (Math.sin(elapsed * 6 + e.phase) > 0 ? 3.4 : 0.3);
       // 距離を保ちつつ旋回
       const strafe = new THREE.Vector3(-dir.z, 0, dir.x).multiplyScalar(Math.sin(elapsed * 0.9 + e.phase) * 2.6);
       const approach = dist > 15 ? dir.clone().multiplyScalar(e.speed) : dist < 9 ? dir.clone().multiplyScalar(-e.speed * 0.7) : new THREE.Vector3();
       e.group.position.addScaledVector(approach.add(strafe), dt);
     } else {
       if (dist > 2.1) e.group.position.addScaledVector(dir, e.speed * dt);
-      e.group.position.y = Math.abs(Math.sin(elapsed * 7 + e.phase)) * 0.14;
+      e.group.position.y = Math.abs(Math.sin(elapsed * 7 + e.phase)) * 0.1;
+      if (e.parts) {
+        const swing = Math.sin(elapsed * 7 + e.phase) * 0.55;
+        e.parts.legL.rotation.x = swing;
+        e.parts.legR.rotation.x = -swing;
+        e.parts.torso.rotation.z = Math.sin(elapsed * 7 + e.phase) * 0.045;
+        e.parts.head.rotation.y = Math.sin(elapsed * 1.7 + e.phase) * 0.14;
+      }
       if (dist <= 2.3 && state === "playing") {
         e.shootTimer -= dt;
         if (e.shootTimer <= 0) {
           e.shootTimer = 0.85;
-          hurt(11);
+          hurt(9);
           showToast("ロボットの攻撃！", 800);
         }
       }
     }
 
     // 射撃（ドローン／遠距離ロボット）
-    if (state === "playing" && dist > 5 && dist < 42) {
+    if (state === "playing" && dist > 6 && dist < 34) {
       e.shootTimer -= dt;
       if (e.shootTimer <= 0) {
-        e.shootTimer = (e.type === "drone" ? 2.3 : 3.1) * (0.75 + Math.random() * 0.6);
+        e.shootTimer = (e.type === "drone" ? 4.6 : 5.8) * (0.8 + Math.random() * 0.7);
         const from = e.group.position.clone();
         if (e.type === "robot") from.y += 1.9;
         const target = player.position.clone().add(new THREE.Vector3(
-          (Math.random() - 0.5) * 2.2, 1.3 + (Math.random() - 0.5) * 0.8, (Math.random() - 0.5) * 2.2));
-        const vel = target.sub(from).normalize().multiplyScalar(e.type === "drone" ? 21 : 17);
+          (Math.random() - 0.5) * 3.6, 1.3 + (Math.random() - 0.5) * 1.2, (Math.random() - 0.5) * 3.6));
+        const vel = target.sub(from).normalize().multiplyScalar(e.type === "drone" ? 16 : 13.5);
         const mesh = new THREE.Mesh(shotGeo, shotMat);
         mesh.position.copy(from);
         scene.add(mesh);
@@ -870,7 +1035,7 @@ function update(dt) {
     s.mesh.position.addScaledVector(s.vel, dt);
     const d = s.mesh.position.distanceTo(player.position.clone().add(new THREE.Vector3(0, 1.3, 0)));
     if (state === "playing" && d < 0.95) {
-      hurt(8);
+      hurt(6);
       explode(s.mesh.position, 0xff5f6d, 10, 4);
       scene.remove(s.mesh);
       enemyShots.splice(enemyShots.indexOf(s), 1);
